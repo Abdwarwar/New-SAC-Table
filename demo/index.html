@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free-Form Table — local demo</title>
+  <style>
+    html, body { height: 100%; margin: 0; background: #dbe3ee; }
+    body { padding: 24px; box-sizing: border-box; }
+    com-abdwarwar-sac-freeform-table {
+      display: block;
+      width: min(1100px, 100%);
+      height: 520px;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+<body>
+  <com-abdwarwar-sac-freeform-table id="w"></com-abdwarwar-sac-freeform-table>
+  <script src="../src/free-form-table.js"></script>
+  <script>
+    const el = document.getElementById("w");
+    el.onCustomWidgetBeforeUpdate({
+      widgetTitle: "Operating performance",
+      mergeDimensionCells: true,
+      showRowNumbers: false,
+      compactRows: false,
+      columnLayout: JSON.stringify([
+        { kind: "measure", alias: "measures_0", label: "Revenue" },
+        { kind: "measure", alias: "measures_1", label: "COGS" },
+        { kind: "dimension", alias: "dimensions_0", label: "Region" },
+        { kind: "measure", alias: "measures_2", label: "Units" },
+        { kind: "measure", alias: "measures_3", label: "Margin %" }
+      ])
+    });
+    el.tableData = {
+      data: [
+        { dimensions_0: { id: "R1", label: "EMEA" }, measures_0: { raw: 12.4, formatted: "12.4 M" }, measures_1: { raw: 7.1, formatted: "7.1 M" }, measures_2: { raw: 840, formatted: "840" }, measures_3: { raw: 0.42, formatted: "42%" } },
+        { dimensions_0: { id: "R1", label: "EMEA" }, measures_0: { raw: 9.8, formatted: "9.8 M" }, measures_1: { raw: 5.4, formatted: "5.4 M" }, measures_2: { raw: 610, formatted: "610" }, measures_3: { raw: 0.45, formatted: "45%" } },
+        { dimensions_0: { id: "R2", label: "APAC" }, measures_0: { raw: 15.2, formatted: "15.2 M" }, measures_1: { raw: 8.9, formatted: "8.9 M" }, measures_2: { raw: 1020, formatted: "1,020" }, measures_3: { raw: 0.41, formatted: "41%" } },
+        { dimensions_0: { id: "R2", label: "APAC" }, measures_0: { raw: 11.0, formatted: "11.0 M" }, measures_1: { raw: 6.2, formatted: "6.2 M" }, measures_2: { raw: 760, formatted: "760" }, measures_3: { raw: 0.44, formatted: "44%" } },
+        { dimensions_0: { id: "R3", label: "Americas" }, measures_0: { raw: 18.6, formatted: "18.6 M" }, measures_1: { raw: 10.1, formatted: "10.1 M" }, measures_2: { raw: 1340, formatted: "1,340" }, measures_3: { raw: 0.46, formatted: "46%" } }
+      ],
+      metadata: {
+        feeds: {
+          dimensions: { values: ["dimensions_0"], type: "dimension" },
+          measures: { values: ["measures_0", "measures_1", "measures_2", "measures_3"], type: "mainStructureMember" }
+        },
+        dimensions: { dimensions_0: { id: "Region", description: "Region" } },
+        mainStructureMembers: {
+          measures_0: { id: "Revenue", label: "Revenue" },
+          measures_1: { id: "COGS", label: "COGS" },
+          measures_2: { id: "Units", label: "Units" },
+          measures_3: { id: "Margin", label: "Margin %" }
+        }
+      }
+    };
+    el.onCustomWidgetAfterUpdate({});
+  </script>
+</body>
+</html>

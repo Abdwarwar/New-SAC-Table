@@ -1,1 +1,60 @@
-# New-SAC-Table
+# Free-Form Table (SAC Custom Widget)
+
+Brand-new SAP Analytics Cloud custom widget table with **free-form interleaved dimension and measure columns**. Built from scratch for [Abdwarwar/New-SAC-Table](https://github.com/Abdwarwar/New-SAC-Table) — not based on the abandoned SacTable project.
+
+## What it does
+
+- Uses honest SAC Optimized Story `dataBindings` (`tableData` + dimension / measure feeds).
+- Stores display order as an ordered **slot list** in the `columnLayout` property.
+- Lets you interleave freely, e.g. `M → M → D → M → M`, with row-span merge on dimension columns.
+- Ships a polished business-dashboard table chrome (header, sticky headers, grid, footer).
+
+## Upload to SAC (JSON only — no ZIP)
+
+1. Download **`dist/free-form-table.json`** (standalone contribution file).
+2. In SAC: **Stories → Custom Widgets → Create** → select that `.json` file only.
+3. Do **not** upload a ZIP. Web component JS is loaded from HTTPS (jsDelivr → this repo’s `dist/` files).
+
+Exact uploadable path in this repo:
+
+```text
+dist/free-form-table.json
+```
+
+## Quick test in a story
+
+1. Optimized Story → insert **Free-Form Table**.
+2. Builder → bind a model → add several dimensions and measures.
+3. Click **Layout** on the widget → reorder slots (interleave a dimension between measures) → **Apply**.
+4. Confirm column order matches the slot list and dimension cells merge when values repeat.
+
+Full checklist: [docs/sac-test-checklist.md](docs/sac-test-checklist.md)  
+Ordering model: [docs/ordering-model.md](docs/ordering-model.md)
+
+## Develop
+
+```bash
+npm run build
+```
+
+Optional env vars:
+
+- `SAC_WIDGET_REPO` (default `Abdwarwar/New-SAC-Table`)
+- `SAC_WIDGET_REF` (default `main`) — git ref used in jsDelivr URLs inside the contribution JSON
+
+## Layout
+
+```text
+contribution/free-form-table.template.json  # source metadata (relative URLs)
+contribution/free-form-table.json           # built contribution (HTTPS URLs)
+dist/free-form-table.json                   # ← upload this to SAC
+dist/free-form-table.js                     # main web component
+dist/free-form-table-styling.js             # styling panel
+src/                                        # editable sources
+docs/                                       # ordering model + test steps
+scripts/build.js                            # copies src → dist, writes JSON
+```
+
+## Widget id
+
+`com.abdwarwar.sac.freeformtable` · v1.0.0

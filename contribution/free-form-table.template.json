@@ -1,0 +1,110 @@
+{
+  "id": "com.abdwarwar.sac.freeformtable",
+  "version": "1.0.0",
+  "name": "Free-Form Table",
+  "description": "Data-builder style SAC table with free-form interleaved dimension and measure column order, including mid-table dimension columns with row-span merge.",
+  "newInstancePrefix": "FreeFormTable",
+  "vendor": "Abdwarwar",
+  "license": "MIT",
+  "eula": "",
+  "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2Ij48cmVjdCB4PSIwLjUiIHk9IjAuNSIgd2lkdGg9IjE1IiBoZWlnaHQ9IjE1IiByeD0iMiIgZmlsbD0iIzBmMTcyYSIgc3Ryb2tlPSIjMjU2M2ViIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCBkPSJNMi41IDVoMTFNMi41IDhoMTFNMi41IDExaDciIHN0cm9rZT0iIzk0YTNiOCIgc3Ryb2tlLXdpZHRoPSIxIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=",
+  "supportsMobile": true,
+  "supportsExport": false,
+  "webcomponents": [
+    {
+      "kind": "main",
+      "tag": "com-abdwarwar-sac-freeform-table",
+      "url": "/free-form-table.js",
+      "integrity": "",
+      "ignoreIntegrity": true
+    },
+    {
+      "kind": "styling",
+      "tag": "com-abdwarwar-sac-freeform-table-styling",
+      "url": "/free-form-table-styling.js",
+      "integrity": "",
+      "ignoreIntegrity": true
+    }
+  ],
+  "properties": {
+    "widgetTitle": {
+      "type": "string",
+      "description": "Header title shown above the table",
+      "default": "Free-Form Table"
+    },
+    "columnLayout": {
+      "type": "string",
+      "description": "JSON array of ordered column slots. Each slot: {kind:'dimension'|'measure', alias:'dimensions_0'|'measures_0'}. Empty string = auto (dimensions then measures).",
+      "default": ""
+    },
+    "mergeDimensionCells": {
+      "type": "boolean",
+      "description": "Row-span merge adjacent cells with the same dimension member",
+      "default": true
+    },
+    "showRowNumbers": {
+      "type": "boolean",
+      "description": "Show a leading row-number column",
+      "default": false
+    },
+    "compactRows": {
+      "type": "boolean",
+      "description": "Use tighter row padding",
+      "default": false
+    },
+    "width": {
+      "type": "integer",
+      "default": 960
+    },
+    "height": {
+      "type": "integer",
+      "default": 480
+    }
+  },
+  "methods": {
+    "getColumnLayout": {
+      "description": "Return the effective ordered columnLayout JSON string",
+      "returnType": "string"
+    },
+    "setColumnLayout": {
+      "description": "Replace columnLayout with a JSON string of ordered slots",
+      "parameters": [
+        {
+          "name": "layoutJson",
+          "type": "string",
+          "description": "JSON array of {kind, alias} slots"
+        }
+      ],
+      "returnType": "boolean"
+    },
+    "resetColumnLayout": {
+      "description": "Clear columnLayout so the widget auto-derives order from the binding",
+      "returnType": "boolean"
+    },
+    "getBoundAliases": {
+      "description": "Return JSON describing currently bound dimension and measure aliases",
+      "returnType": "string"
+    }
+  },
+  "events": {
+    "onLayoutChanged": {
+      "description": "Fired when columnLayout is updated from the Layout editor, Styling panel, or script"
+    }
+  },
+  "dataBindings": {
+    "tableData": {
+      "feeds": [
+        {
+          "id": "dimensions",
+          "description": "Dimensions (order within feed preserved; interleaved via columnLayout)",
+          "type": "dimension"
+        },
+        {
+          "id": "measures",
+          "description": "Measures / Accounts (order within feed preserved; interleaved via columnLayout)",
+          "type": "mainStructureMember"
+        }
+      ]
+    }
+  }
+}
