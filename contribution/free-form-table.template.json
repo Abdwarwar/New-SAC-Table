@@ -1,0 +1,134 @@
+{
+  "id": "com.abdwarwar.sac.freeformtable",
+  "version": "1.1.0",
+  "name": "Free-Form Table",
+  "description": "SAC table with free-form measure order, Sector→Department→Commitment drill-down hierarchy, and Excel/PDF export.",
+  "newInstancePrefix": "FreeFormTable",
+  "vendor": "Abdwarwar",
+  "license": "MIT",
+  "eula": "",
+  "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2Ij48cmVjdCB4PSIwLjUiIHk9IjAuNSIgd2lkdGg9IjE1IiBoZWlnaHQ9IjE1IiByeD0iMiIgZmlsbD0iIzBmMTcyYSIgc3Ryb2tlPSIjMjU2M2ViIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCBkPSJNMi41IDVoMTFNMi41IDhoMTFNMi41IDExaDciIHN0cm9rZT0iIzk0YTNiOCIgc3Ryb2tlLXdpZHRoPSIxIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=",
+  "supportsMobile": true,
+  "supportsExport": true,
+  "webcomponents": [
+    {
+      "kind": "main",
+      "tag": "com-abdwarwar-sac-freeform-table",
+      "url": "/free-form-table.js",
+      "integrity": "",
+      "ignoreIntegrity": true
+    },
+    {
+      "kind": "styling",
+      "tag": "com-abdwarwar-sac-freeform-table-styling",
+      "url": "/free-form-table-styling.js",
+      "integrity": "",
+      "ignoreIntegrity": true
+    }
+  ],
+  "properties": {
+    "widgetTitle": {
+      "type": "string",
+      "description": "Header title shown above the table",
+      "default": "Free-Form Table"
+    },
+    "columnLayout": {
+      "type": "string",
+      "description": "JSON array of ordered column slots. Each slot: {kind:'dimension'|'measure', alias:'dimensions_0'|'measures_0'}. Empty string = auto (dimensions then measures).",
+      "default": ""
+    },
+    "hierarchyMode": {
+      "type": "boolean",
+      "description": "When 2+ dimensions are bound, render Sector→Department→Commitment style expand/collapse tree (dimension feed order = levels)",
+      "default": true
+    },
+    "mergeDimensionCells": {
+      "type": "boolean",
+      "description": "Row-span merge adjacent cells with the same dimension member (flat mode only)",
+      "default": true
+    },
+    "showRowNumbers": {
+      "type": "boolean",
+      "description": "Show a leading row-number column",
+      "default": false
+    },
+    "compactRows": {
+      "type": "boolean",
+      "description": "Use tighter row padding",
+      "default": false
+    },
+    "width": {
+      "type": "integer",
+      "default": 960
+    },
+    "height": {
+      "type": "integer",
+      "default": 480
+    }
+  },
+  "methods": {
+    "getColumnLayout": {
+      "description": "Return the effective ordered columnLayout JSON string",
+      "returnType": "string"
+    },
+    "setColumnLayout": {
+      "description": "Replace columnLayout with a JSON string of ordered slots",
+      "parameters": [
+        {
+          "name": "layoutJson",
+          "type": "string",
+          "description": "JSON array of {kind, alias} slots"
+        }
+      ],
+      "returnType": "boolean"
+    },
+    "resetColumnLayout": {
+      "description": "Clear columnLayout so the widget auto-derives order from the binding",
+      "returnType": "boolean"
+    },
+    "getBoundAliases": {
+      "description": "Return JSON describing currently bound dimension and measure aliases",
+      "returnType": "string"
+    },
+    "exportExcel": {
+      "description": "Download the bound table as an Excel .xlsx file",
+      "returnType": "boolean"
+    },
+    "exportPdf": {
+      "description": "Download the bound table as a PDF file",
+      "returnType": "boolean"
+    },
+    "expandAll": {
+      "description": "Expand all hierarchy nodes",
+      "returnType": "boolean"
+    },
+    "collapseAll": {
+      "description": "Collapse all hierarchy nodes",
+      "returnType": "boolean"
+    }
+  },
+  "events": {
+    "onLayoutChanged": {
+      "description": "Fired when columnLayout is updated from the Layout editor, Styling panel, or script"
+    },
+    "onExported": {
+      "description": "Fired after a successful Excel or PDF export"
+    }
+  },
+  "dataBindings": {
+    "tableData": {
+      "feeds": [
+        {
+          "id": "dimensions",
+          "description": "Dimensions in hierarchy order (e.g. Sector, Department, Commitment)",
+          "type": "dimension"
+        },
+        {
+          "id": "measures",
+          "description": "Measures / Accounts (order interleaved via columnLayout)",
+          "type": "mainStructureMember"
+        }
+      ]
+    }
+  }
+}
