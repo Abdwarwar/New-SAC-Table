@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Free-Form Table — local demo</title>
+  <title>Free-Form Table — hierarchy + export demo</title>
   <style>
     html, body { height: 100%; margin: 0; background: #dbe3ee; }
     body { padding: 24px; box-sizing: border-box; }
     com-abdwarwar-sac-freeform-table {
       display: block;
       width: min(1100px, 100%);
-      height: 520px;
+      height: 560px;
       margin: 0 auto;
     }
   </style>
@@ -21,37 +21,34 @@
   <script>
     const el = document.getElementById("w");
     el.onCustomWidgetBeforeUpdate({
-      widgetTitle: "Operating performance",
+      widgetTitle: "Commitments by sector",
+      hierarchyMode: true,
       mergeDimensionCells: true,
       showRowNumbers: false,
       compactRows: false,
-      columnLayout: JSON.stringify([
-        { kind: "measure", alias: "measures_0", label: "Revenue" },
-        { kind: "measure", alias: "measures_1", label: "COGS" },
-        { kind: "dimension", alias: "dimensions_0", label: "Region" },
-        { kind: "measure", alias: "measures_2", label: "Units" },
-        { kind: "measure", alias: "measures_3", label: "Margin %" }
-      ])
+      columnLayout: ""
     });
     el.tableData = {
       data: [
-        { dimensions_0: { id: "R1", label: "EMEA" }, measures_0: { raw: 12.4, formatted: "12.4 M" }, measures_1: { raw: 7.1, formatted: "7.1 M" }, measures_2: { raw: 840, formatted: "840" }, measures_3: { raw: 0.42, formatted: "42%" } },
-        { dimensions_0: { id: "R1", label: "EMEA" }, measures_0: { raw: 9.8, formatted: "9.8 M" }, measures_1: { raw: 5.4, formatted: "5.4 M" }, measures_2: { raw: 610, formatted: "610" }, measures_3: { raw: 0.45, formatted: "45%" } },
-        { dimensions_0: { id: "R2", label: "APAC" }, measures_0: { raw: 15.2, formatted: "15.2 M" }, measures_1: { raw: 8.9, formatted: "8.9 M" }, measures_2: { raw: 1020, formatted: "1,020" }, measures_3: { raw: 0.41, formatted: "41%" } },
-        { dimensions_0: { id: "R2", label: "APAC" }, measures_0: { raw: 11.0, formatted: "11.0 M" }, measures_1: { raw: 6.2, formatted: "6.2 M" }, measures_2: { raw: 760, formatted: "760" }, measures_3: { raw: 0.44, formatted: "44%" } },
-        { dimensions_0: { id: "R3", label: "Americas" }, measures_0: { raw: 18.6, formatted: "18.6 M" }, measures_1: { raw: 10.1, formatted: "10.1 M" }, measures_2: { raw: 1340, formatted: "1,340" }, measures_3: { raw: 0.46, formatted: "46%" } }
+        { dimensions_0: { id: "S1", label: "Let's See" }, dimensions_1: { id: "D1", label: "Finance" }, dimensions_2: { id: "C1", label: "OpEx Q1" }, measures_0: { raw: 120, formatted: "120" }, measures_1: { raw: 40, formatted: "40" } },
+        { dimensions_0: { id: "S1", label: "Let's See" }, dimensions_1: { id: "D1", label: "Finance" }, dimensions_2: { id: "C2", label: "CapEx Lab" }, measures_0: { raw: 80, formatted: "80" }, measures_1: { raw: 25, formatted: "25" } },
+        { dimensions_0: { id: "S1", label: "Let's See" }, dimensions_1: { id: "D2", label: "Operations" }, dimensions_2: { id: "C3", label: "Fleet" }, measures_0: { raw: 200, formatted: "200" }, measures_1: { raw: 60, formatted: "60" } },
+        { dimensions_0: { id: "S2", label: "Growth" }, dimensions_1: { id: "D3", label: "Sales" }, dimensions_2: { id: "C4", label: "Pipeline" }, measures_0: { raw: 150, formatted: "150" }, measures_1: { raw: 55, formatted: "55" } },
+        { dimensions_0: { id: "S2", label: "Growth" }, dimensions_1: { id: "D3", label: "Sales" }, dimensions_2: { id: "C5", label: "Events" }, measures_0: { raw: 90, formatted: "90" }, measures_1: { raw: 30, formatted: "30" } }
       ],
       metadata: {
         feeds: {
-          dimensions: { values: ["dimensions_0"], type: "dimension" },
-          measures: { values: ["measures_0", "measures_1", "measures_2", "measures_3"], type: "mainStructureMember" }
+          dimensions: { values: ["dimensions_0", "dimensions_1", "dimensions_2"], type: "dimension" },
+          measures: { values: ["measures_0", "measures_1"], type: "mainStructureMember" }
         },
-        dimensions: { dimensions_0: { id: "Region", description: "Region" } },
+        dimensions: {
+          dimensions_0: { id: "Sector", description: "Sector" },
+          dimensions_1: { id: "Department", description: "Department" },
+          dimensions_2: { id: "Commitment", description: "Commitment" }
+        },
         mainStructureMembers: {
-          measures_0: { id: "Revenue", label: "Revenue" },
-          measures_1: { id: "COGS", label: "COGS" },
-          measures_2: { id: "Units", label: "Units" },
-          measures_3: { id: "Margin", label: "Margin %" }
+          measures_0: { id: "Amount", label: "Amount" },
+          measures_1: { id: "Headcount", label: "Headcount" }
         }
       }
     };

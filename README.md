@@ -5,8 +5,9 @@ Brand-new SAP Analytics Cloud custom widget table with **free-form interleaved d
 ## What it does
 
 - Uses honest SAC Optimized Story `dataBindings` (`tableData` + dimension / measure feeds).
-- Stores display order as an ordered **slot list** in the `columnLayout` property.
-- Lets you interleave freely, e.g. `M → M → D → M → M`, with row-span merge on dimension columns.
+- **Hierarchy drill-down:** bind dimensions in order (e.g. Sector → Department → Commitment). Click ▶ on a sector to expand departments underneath; click a department to expand commitments. Parent rows show rolled-up measure totals.
+- Stores measure/column display order as an ordered **slot list** in the `columnLayout` property.
+- **Export** in the header: **Excel (.xlsx)** and **PDF** (no JSON/CSV).
 - Ships a polished business-dashboard table chrome (header, sticky headers, grid, footer).
 
 ## Upload to SAC (JSON only — no ZIP)

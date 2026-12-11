@@ -21,27 +21,36 @@
 3. Add **at least two dimensions** and **at least four measures** (enough to interleave).
 4. Confirm rows render (auto order = dimensions, then measures).
 
-## D. Verify free-form order
+## D. Verify hierarchy drill-down
 
-1. Click **Layout** on the widget header.
-2. Reorder to: measure, measure, dimension, measure, measure (or similar).
-3. **Apply**.
-4. Confirm column headers follow that order (dimension column sits between measure blocks).
-5. Confirm repeated dimension members merge vertically when “Merge repeated dimension cells” is on (Styling panel).
-6. Footer chip should show `D:` / `M:` sequence matching the layout.
-7. Badge should read **Custom order**.
+1. Bind dimensions in order: Sector, Department, Commitment (plus measures).
+2. Confirm only Sector rows show initially (badge **Hierarchy**).
+3. Click ▶ on a sector (e.g. “Let's See”) → departments appear underneath.
+4. Click ▶ on a department → commitments appear underneath with leaf measure values.
+5. Parent rows show rolled-up totals; click ▼ to collapse.
 
-## E. Reset / styling
+## E. Verify export
+
+1. Click **Export** in the widget header (next to Layout).
+2. Choose **Excel (.xlsx)** → file downloads and opens in Excel.
+3. Choose **PDF** → PDF downloads with the table.
+
+## F. Verify free-form measure order (optional / flat)
+
+1. Styling: turn **Hierarchy drill-down** off for flat mode, or use Layout for measure order with hierarchy on (measures stay as columns).
+2. Click **Layout** → reorder measure slots → **Apply**.
+
+## G. Reset / styling
 
 1. Layout drawer → **Auto order** (or Styling → Clear layout).
-2. Confirm return to dimensions-then-measures.
-3. Styling: change title, toggle row numbers / compact rows; confirm chrome updates.
+2. Styling: hierarchy on/off, title, row numbers / compact rows.
 
-## F. Script smoke (optional)
+## H. Script smoke (optional)
 
 ```javascript
-// Analytics Designer / story script — names may vary
-FreeFormTable_1.getBoundAliases();
-FreeFormTable_1.setColumnLayout('[{"kind":"measure","alias":"measures_0"},{"kind":"dimension","alias":"dimensions_0"},{"kind":"measure","alias":"measures_1"}]');
-FreeFormTable_1.getColumnLayout();
+FreeFormTable_1.expandAll();
+FreeFormTable_1.collapseAll();
+FreeFormTable_1.exportExcel();
+FreeFormTable_1.exportPdf();
 ```
+

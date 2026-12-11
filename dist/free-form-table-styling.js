@@ -100,7 +100,11 @@
       <label for="title">Header title</label>
       <input id="title" type="text" />
       <div class="row">
-        <span>Merge repeated dimension cells</span>
+        <span>Hierarchy drill-down (2+ dimensions)</span>
+        <input id="hierarchy" type="checkbox" />
+      </div>
+      <div class="row">
+        <span>Merge repeated dimension cells (flat)</span>
         <input id="merge" type="checkbox" />
       </div>
       <div class="row">
@@ -143,6 +147,7 @@
       this._props = {
         widgetTitle: "Free-Form Table",
         columnLayout: "",
+        hierarchyMode: true,
         mergeDimensionCells: true,
         showRowNumbers: false,
         compactRows: false,
@@ -150,6 +155,7 @@
       this._root = this.attachShadow({ mode: "open" });
       this._root.appendChild(TEMPLATE.content.cloneNode(true));
       this._title = this._root.getElementById("title");
+      this._hierarchy = this._root.getElementById("hierarchy");
       this._merge = this._root.getElementById("merge");
       this._rownum = this._root.getElementById("rownum");
       this._compact = this._root.getElementById("compact");
@@ -164,6 +170,7 @@
 
     onCustomWidgetAfterUpdate(_changed) {
       this._title.value = this._props.widgetTitle || "";
+      this._hierarchy.checked = this._props.hierarchyMode !== false;
       this._merge.checked = this._props.mergeDimensionCells !== false;
       this._rownum.checked = !!this._props.showRowNumbers;
       this._compact.checked = !!this._props.compactRows;
@@ -185,6 +192,7 @@
       this._layout.style.borderColor = "#e2e8f0";
       const properties = {
         widgetTitle: this._title.value,
+        hierarchyMode: this._hierarchy.checked,
         mergeDimensionCells: this._merge.checked,
         showRowNumbers: this._rownum.checked,
         compactRows: this._compact.checked,

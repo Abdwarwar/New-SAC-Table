@@ -135,6 +135,54 @@
       }
 
       .hdr-btn:hover { background: rgba(255, 255, 255, 0.14); }
+      .hdr-btn:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+
+      .export-wrap {
+        position: relative;
+      }
+
+      .export-menu {
+        display: none;
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        min-width: 168px;
+        padding: 6px;
+        background: #fff;
+        border: 1px solid var(--fft-border-strong);
+        border-radius: 8px;
+        box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+        z-index: 30;
+      }
+
+      .export-menu.open { display: block; }
+
+      .export-menu button {
+        appearance: none;
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: none;
+        background: transparent;
+        color: #0f172a;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 8px 10px;
+        cursor: pointer;
+      }
+
+      .export-menu button:hover { background: #eff6ff; color: #1d4ed8; }
+      .export-menu .hint {
+        display: block;
+        margin-top: 2px;
+        font-size: 10px;
+        font-weight: 500;
+        color: #64748b;
+      }
 
       .body {
         flex: 1;
@@ -242,6 +290,54 @@
         width: 44px;
         background: #f8fafc;
       }
+
+      td.tree {
+        text-align: left;
+        font-weight: 500;
+        color: var(--fft-dim-text);
+        background: var(--fft-dim-bg);
+        white-space: nowrap;
+        min-width: 220px;
+      }
+
+      tr.tree-level-0 td.tree { font-weight: 650; color: #0f172a; }
+      tr.tree-level-1 td.tree { color: #1e293b; }
+      tr.tree-level-2 td.tree { font-weight: 500; color: #334155; }
+      tr.tree-parent td { background: #f8fafc; }
+      tr.tree-parent:hover td { background: var(--fft-row-hover); }
+
+      .tree-cell {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 20px;
+      }
+
+      .tree-toggle {
+        appearance: none;
+        width: 20px;
+        height: 20px;
+        border: 1px solid var(--fft-border-strong);
+        border-radius: 4px;
+        background: #fff;
+        color: #1e293b;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        cursor: pointer;
+        padding: 0;
+        flex: 0 0 20px;
+      }
+
+      .tree-toggle:hover { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+      .tree-toggle.leaf {
+        border-color: transparent;
+        background: transparent;
+        cursor: default;
+        color: transparent;
+      }
+
+      .tree-label { overflow: hidden; text-overflow: ellipsis; }
 
       .empty, .error {
         display: flex;
@@ -451,6 +547,19 @@
         </div>
         <div class="header-right">
           <div class="badges" id="badges"></div>
+          <div class="export-wrap">
+            <button type="button" class="hdr-btn" id="exportBtn" disabled>Export</button>
+            <div class="export-menu" id="exportMenu" role="menu">
+              <button type="button" id="exportExcel" role="menuitem">
+                Excel (.xlsx)
+                <span class="hint">Opens in Microsoft Excel</span>
+              </button>
+              <button type="button" id="exportPdf" role="menuitem">
+                PDF
+                <span class="hint">Printable table document</span>
+              </button>
+            </div>
+          </div>
           <button type="button" class="hdr-btn" id="layoutBtn">Layout</button>
         </div>
       </header>
@@ -603,6 +712,458 @@
       .replace(/"/g, "&quot;");
   }
 
+  function exportCellValue(row, alias, kind) {
+    const cell = row && row[alias];
+    if (!cell) return "";
+    if (kind === "measure") {
+      if (cell.raw != null && cell.raw !== "") return cell.raw;
+      if (cell.formatted != null) return cell.formatted;
+      return "";
+    }
+    if (cell.label != null && cell.label !== "") return cell.label;
+    if (cell.id != null) return cell.id;
+    return "";
+  }
+
+  function slugify(value) {
+    return (
+      String(value || "free-form-table")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 48) || "free-form-table"
+    );
+  }
+
+  function downloadBlob(filename, data, mime) {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.rel = "noopener";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  /* --- minimal CRC32 + ZIP (store) for .xlsx --- */
+  const CRC_TABLE = (function () {
+    const table = new Uint32Array(256);
+    for (let i = 0; i < 256; i += 1) {
+      let c = i;
+      for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      table[i] = c >>> 0;
+    }
+    return table;
+  })();
+
+  function crc32(bytes) {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i += 1) {
+      c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    }
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  function utf8Encode(str) {
+    return new TextEncoder().encode(str);
+  }
+
+  function u16(n) {
+    return new Uint8Array([n & 0xff, (n >>> 8) & 0xff]);
+  }
+
+  function u32(n) {
+    return new Uint8Array([n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, (n >>> 24) & 0xff]);
+  }
+
+  function concatBytes(parts) {
+    let len = 0;
+    parts.forEach((p) => {
+      len += p.length;
+    });
+    const out = new Uint8Array(len);
+    let offset = 0;
+    parts.forEach((p) => {
+      out.set(p, offset);
+      offset += p.length;
+    });
+    return out;
+  }
+
+  function zipStore(files) {
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    files.forEach((file) => {
+      const nameBytes = utf8Encode(file.name);
+      const data = typeof file.data === "string" ? utf8Encode(file.data) : file.data;
+      const crc = crc32(data);
+      const local = concatBytes([
+        u32(0x04034b50),
+        u16(20),
+        u16(0),
+        u16(0),
+        u16(0),
+        u16(0),
+        u32(crc),
+        u32(data.length),
+        u32(data.length),
+        u16(nameBytes.length),
+        u16(0),
+        nameBytes,
+        data,
+      ]);
+      const central = concatBytes([
+        u32(0x02014b50),
+        u16(20),
+        u16(20),
+        u16(0),
+        u16(0),
+        u16(0),
+        u16(0),
+        u32(crc),
+        u32(data.length),
+        u32(data.length),
+        u16(nameBytes.length),
+        u16(0),
+        u16(0),
+        u16(0),
+        u16(0),
+        u32(0),
+        u32(offset),
+        nameBytes,
+      ]);
+      localParts.push(local);
+      centralParts.push(central);
+      offset += local.length;
+    });
+    const centralDir = concatBytes(centralParts);
+    const end = concatBytes([
+      u32(0x06054b50),
+      u16(0),
+      u16(0),
+      u16(files.length),
+      u16(files.length),
+      u32(centralDir.length),
+      u32(offset),
+      u16(0),
+    ]);
+    return concatBytes(localParts.concat([centralDir, end]));
+  }
+
+  function xmlEscape(value) {
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function colLetters(index) {
+    let n = index + 1;
+    let s = "";
+    while (n > 0) {
+      const rem = (n - 1) % 26;
+      s = String.fromCharCode(65 + rem) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+
+  function buildXlsxBytes(headers, matrix) {
+    const sheetRows = [];
+    const allRows = [headers].concat(matrix);
+    allRows.forEach((row, rIdx) => {
+      const cells = row
+        .map((value, cIdx) => {
+          const ref = `${colLetters(cIdx)}${rIdx + 1}`;
+          if (typeof value === "number" && Number.isFinite(value)) {
+            return `<c r="${ref}"><v>${value}</v></c>`;
+          }
+          return `<c r="${ref}" t="inlineStr"><is><t>${xmlEscape(value == null ? "" : value)}</t></is></c>`;
+        })
+        .join("");
+      sheetRows.push(`<row r="${rIdx + 1}">${cells}</row>`);
+    });
+    const sheetXml =
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+      `<sheetData>${sheetRows.join("")}</sheetData></worksheet>`;
+    const workbookXml =
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ` +
+      `xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+      `<sheets><sheet name="Table" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+    const relsXml =
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>` +
+      `</Relationships>`;
+    const wbRelsXml =
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>` +
+      `</Relationships>`;
+    const contentTypes =
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+      `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+      `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+      `<Default Extension="xml" ContentType="application/xml"/>` +
+      `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+      `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
+      `</Types>`;
+    return zipStore([
+      { name: "[Content_Types].xml", data: contentTypes },
+      { name: "_rels/.rels", data: relsXml },
+      { name: "xl/workbook.xml", data: workbookXml },
+      { name: "xl/_rels/workbook.xml.rels", data: wbRelsXml },
+      { name: "xl/worksheets/sheet1.xml", data: sheetXml },
+    ]);
+  }
+
+  function pdfEscape(text) {
+    return String(text == null ? "" : text)
+      .replace(/\\/g, "\\\\")
+      .replace(/\(/g, "\\(")
+      .replace(/\)/g, "\\)")
+      .replace(/[^\x20-\x7E]/g, "?");
+  }
+
+  function buildPdfBytes(title, headers, matrix) {
+    const pageWidth = 842; // landscape A4
+    const pageHeight = 595;
+    const margin = 36;
+    const fontSize = 9;
+    const lineHeight = 14;
+    const usableWidth = pageWidth - margin * 2;
+    const colCount = Math.max(headers.length, 1);
+    const colWidth = usableWidth / colCount;
+    const rowsPerPage = Math.max(1, Math.floor((pageHeight - margin * 2 - 40) / lineHeight) - 1);
+
+    const pages = [];
+    const body = matrix.slice();
+    if (!body.length) body.push(headers.map(() => ""));
+    for (let start = 0; start < body.length; start += rowsPerPage) {
+      pages.push(body.slice(start, start + rowsPerPage));
+    }
+
+    const objects = [];
+    function addObj(content) {
+      objects.push(content);
+      return objects.length;
+    }
+
+    const fontId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+    const pageIds = [];
+    const contentIds = [];
+
+    pages.forEach((pageRows, pageIndex) => {
+      const lines = [];
+      lines.push("BT");
+      lines.push(`/F1 11 Tf`);
+      lines.push(`1 0 0 1 ${margin} ${pageHeight - margin - 12} Tm`);
+      lines.push(`(${pdfEscape(title)} — page ${pageIndex + 1}/${pages.length}) Tj`);
+      lines.push("ET");
+
+      const drawRow = (row, y, bold) => {
+        lines.push("BT");
+        lines.push(`/F1 ${fontSize} Tf`);
+        row.forEach((cell, cIdx) => {
+          const x = margin + cIdx * colWidth + 2;
+          const text = String(cell == null ? "" : cell);
+          const clipped = text.length > 42 ? text.slice(0, 41) + "…" : text;
+          lines.push(`1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm`);
+          lines.push(`(${pdfEscape(clipped)}) Tj`);
+        });
+        lines.push("ET");
+        if (bold) {
+          lines.push(`${margin} ${y - 3} m ${pageWidth - margin} ${y - 3} l S`);
+        }
+      };
+
+      let y = pageHeight - margin - 36;
+      lines.push("0.7 0.7 0.7 RG");
+      lines.push("0.4 w");
+      drawRow(headers, y, true);
+      y -= lineHeight;
+      lines.push("0 0 0 rg");
+      pageRows.forEach((row) => {
+        drawRow(row, y, false);
+        y -= lineHeight;
+      });
+
+      const stream = lines.join("\n");
+      const contentId = addObj(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+      contentIds.push(contentId);
+      const pageId = addObj(
+        `<< /Type /Page /Parent 0 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] ` +
+          `/Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R >>`
+      );
+      pageIds.push(pageId);
+    });
+
+    const kids = pageIds.map((id) => `${id} 0 R`).join(" ");
+    const pagesId = addObj(`<< /Type /Pages /Count ${pageIds.length} /Kids [${kids}] >>`);
+    // Patch parent refs in page objects
+    pageIds.forEach((id) => {
+      objects[id - 1] = objects[id - 1].replace("/Parent 0 0 R", `/Parent ${pagesId} 0 R`);
+    });
+    const catalogId = addObj(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
+
+    let pdf = "%PDF-1.4\n";
+    const offsets = [0];
+    objects.forEach((body, idx) => {
+      offsets.push(pdf.length);
+      pdf += `${idx + 1} 0 obj\n${body}\nendobj\n`;
+    });
+    const xrefPos = pdf.length;
+    pdf += `xref\n0 ${objects.length + 1}\n`;
+    pdf += "0000000000 65535 f \n";
+    for (let i = 1; i <= objects.length; i += 1) {
+      pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+    }
+    pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\n`;
+    pdf += `startxref\n${xrefPos}\n%%EOF`;
+    return utf8Encode(pdf);
+  }
+
+  function collectExportGrid(widget) {
+    const payload = bindingPayload(widget);
+    if (!payload || !Array.isArray(payload.data)) return null;
+    const metadata = payload.metadata || {};
+    const layout = resolveLayout(widget, metadata);
+    if (!layout.length) return null;
+    const headers = layout.map((s) => s.label || s.alias);
+    const matrix = payload.data.map((row) =>
+      layout.map((slot) => {
+        const value = exportCellValue(row, slot.alias, slot.kind);
+        if (slot.kind === "measure" && typeof value === "number") return value;
+        if (slot.kind === "measure" && value !== "" && value != null && !Number.isNaN(Number(value))) {
+          const num = Number(value);
+          return Number.isFinite(num) ? num : String(value);
+        }
+        return value == null ? "" : String(value);
+      })
+    );
+    return {
+      title: widget._props.widgetTitle || "Free-Form Table",
+      headers,
+      matrix,
+      rowCount: matrix.length,
+      colCount: headers.length,
+    };
+  }
+
+  function memberMeta(row, alias) {
+    const cell = row && row[alias];
+    if (!cell) return { id: "", label: "—" };
+    return {
+      id: String(cell.id != null ? cell.id : cell.label != null ? cell.label : ""),
+      label: String(cell.label != null && cell.label !== "" ? cell.label : cell.id != null ? cell.id : "—"),
+    };
+  }
+
+  function measureRaw(row, alias) {
+    const cell = row && row[alias];
+    if (!cell || cell.raw == null || cell.raw === "") return null;
+    const num = Number(cell.raw);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  /**
+   * Build Sector → Department → Commitment style tree from ordered dimension slots.
+   * Dimension feed/layout order defines levels (first dim = top).
+   */
+  function buildDimTree(rows, dimSlots, measureSlots) {
+    const root = { children: new Map(), level: -1, path: "" };
+    rows.forEach((row) => {
+      let node = root;
+      const pathParts = [];
+      dimSlots.forEach((slot, level) => {
+        const meta = memberMeta(row, slot.alias);
+        pathParts.push(meta.id || meta.label);
+        const path = pathParts.join("||");
+        if (!node.children.has(path)) {
+          node.children.set(path, {
+            path,
+            level,
+            alias: slot.alias,
+            dimLabel: slot.label || slot.alias,
+            id: meta.id,
+            label: meta.label,
+            children: new Map(),
+            leafRows: [],
+            totals: {},
+          });
+        }
+        node = node.children.get(path);
+        if (level === dimSlots.length - 1) node.leafRows.push(row);
+      });
+    });
+
+    function rollup(node) {
+      const kids = Array.from(node.children.values());
+      kids.forEach(rollup);
+      measureSlots.forEach((m) => {
+        let sum = 0;
+        let seen = false;
+        if (kids.length) {
+          kids.forEach((child) => {
+            if (typeof child.totals[m.alias] === "number") {
+              sum += child.totals[m.alias];
+              seen = true;
+            }
+          });
+        } else {
+          node.leafRows.forEach((row) => {
+            const raw = measureRaw(row, m.alias);
+            if (raw != null) {
+              sum += raw;
+              seen = true;
+            }
+          });
+        }
+        node.totals[m.alias] = seen ? sum : null;
+      });
+      node.childList = kids;
+    }
+
+    Array.from(root.children.values()).forEach(rollup);
+    return Array.from(root.children.values());
+  }
+
+  function flattenTree(nodes, expanded) {
+    const out = [];
+    function walk(list) {
+      list.forEach((node) => {
+        const hasChildren = !!(node.childList && node.childList.length);
+        const isOpen = expanded.has(node.path);
+        out.push({ node, hasChildren, isOpen });
+        if (hasChildren && isOpen) walk(node.childList);
+      });
+    }
+    walk(nodes);
+    return out;
+  }
+
+  function formatTotal(value) {
+    if (value == null || !Number.isFinite(value)) return "—";
+    return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  }
+
+  function namePdf(title) {
+    return `${slugify(title)}.pdf`;
+  }
+
+  function sampleLeaf(node) {
+    if (node.leafRows && node.leafRows.length) return node.leafRows[0];
+    if (node.childList && node.childList.length) return sampleLeaf(node.childList[0]);
+    return null;
+  }
+
   class FreeFormTable extends HTMLElement {
     constructor() {
       super();
@@ -612,8 +1173,10 @@
         mergeDimensionCells: true,
         showRowNumbers: false,
         compactRows: false,
+        hierarchyMode: true,
       };
       this._draftSlots = [];
+      this._expanded = new Set();
       this._root = this.attachShadow({ mode: "open" });
       this._root.appendChild(TEMPLATE.content.cloneNode(true));
       this._titleEl = this._root.getElementById("title");
@@ -624,15 +1187,36 @@
       this._backdrop = this._root.getElementById("backdrop");
       this._drawer = this._root.getElementById("drawer");
       this._slotList = this._root.getElementById("slotList");
+      this._exportBtn = this._root.getElementById("exportBtn");
+      this._exportMenu = this._root.getElementById("exportMenu");
       this._renderScheduled = false;
 
-      this._root.getElementById("layoutBtn").addEventListener("click", () => this._openDrawer());
+      this._root.getElementById("layoutBtn").addEventListener("click", () => {
+        this._closeExportMenu();
+        this._openDrawer();
+      });
       this._root.getElementById("closeDrawer").addEventListener("click", () => this._closeDrawer());
       this._backdrop.addEventListener("click", () => this._closeDrawer());
       this._root.getElementById("applyLayout").addEventListener("click", () => this._applyDraft());
       this._root.getElementById("resetLayout").addEventListener("click", () => {
         this.resetColumnLayout();
         this._closeDrawer();
+      });
+      this._exportBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this._closeDrawer();
+        this._exportMenu.classList.toggle("open");
+      });
+      this._root.getElementById("exportExcel").addEventListener("click", () => {
+        this._closeExportMenu();
+        this.exportExcel();
+      });
+      this._root.getElementById("exportPdf").addEventListener("click", () => {
+        this._closeExportMenu();
+        this.exportPdf();
+      });
+      this._root.addEventListener("click", (e) => {
+        if (!e.target.closest(".export-wrap")) this._closeExportMenu();
       });
     }
 
@@ -702,6 +1286,69 @@
           label: labelForAlias(metadata, alias, "measure"),
         })),
       });
+    }
+
+    exportExcel() {
+      const grid = collectExportGrid(this);
+      if (!grid) {
+        this._statusEl.textContent = "Nothing to export — bind data first";
+        return false;
+      }
+      const bytes = buildXlsxBytes(grid.headers, grid.matrix);
+      const name = `${slugify(grid.title)}.xlsx`;
+      downloadBlob(
+        name,
+        bytes,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      );
+      this._statusEl.textContent = `Exported Excel (${grid.rowCount} rows)`;
+      this.dispatchEvent(new CustomEvent("onExported", { detail: { format: "xlsx", rows: grid.rowCount } }));
+      return true;
+    }
+
+    exportPdf() {
+      const grid = collectExportGrid(this);
+      if (!grid) {
+        this._statusEl.textContent = "Nothing to export — bind data first";
+        return false;
+      }
+      const bytes = buildPdfBytes(grid.title, grid.headers, grid.matrix);
+      downloadBlob(namePdf(grid.title), bytes, "application/pdf");
+      this._statusEl.textContent = `Exported PDF (${grid.rowCount} rows)`;
+      this.dispatchEvent(new CustomEvent("onExported", { detail: { format: "pdf", rows: grid.rowCount } }));
+      return true;
+    }
+
+    expandAll() {
+      const payload = bindingPayload(this);
+      if (!payload) return false;
+      const metadata = payload.metadata || {};
+      const layout = resolveLayout(this, metadata);
+      const dimSlots = layout.filter((s) => s.kind === "dimension");
+      const measureSlots = layout.filter((s) => s.kind === "measure");
+      if (dimSlots.length < 2) return false;
+      const tree = buildDimTree(payload.data, dimSlots, measureSlots);
+      const add = (nodes) => {
+        nodes.forEach((n) => {
+          if (n.childList && n.childList.length) {
+            this._expanded.add(n.path);
+            add(n.childList);
+          }
+        });
+      };
+      add(tree);
+      this._scheduleRender();
+      return true;
+    }
+
+    collapseAll() {
+      this._expanded.clear();
+      this._scheduleRender();
+      return true;
+    }
+
+    _closeExportMenu() {
+      this._exportMenu.classList.remove("open");
     }
 
     _persistLayout(json) {
@@ -801,6 +1448,8 @@
 
       const payload = bindingPayload(this);
       if (!payload || !Array.isArray(payload.data)) {
+        this._exportBtn.disabled = true;
+        this._closeExportMenu();
         this._badgesEl.innerHTML = "";
         this._layoutChipEl.textContent = "";
         this._statusEl.textContent = "Waiting for data binding…";
@@ -808,8 +1457,9 @@
           <div class="empty">
             <p class="empty-title">Bind a model to get started</p>
             <p class="empty-text">
-              Open the Builder panel, choose a model, add dimensions and measures,
-              then click <strong>Layout</strong> to interleave column order freely.
+              Open the Builder panel, add Sector → Department → Commitment style dimensions
+              (in that order), plus measures. Click a sector row to expand departments, then commitments.
+              Use <strong>Export</strong> for Excel or PDF.
             </p>
           </div>`;
         return;
@@ -820,6 +1470,7 @@
       const layout = resolveLayout(this, metadata);
 
       if (!layout.length) {
+        this._exportBtn.disabled = true;
         this._badgesEl.innerHTML = "";
         this._layoutChipEl.textContent = "";
         this._statusEl.textContent = "No columns bound";
@@ -831,25 +1482,124 @@
         return;
       }
 
-      const dimCount = layout.filter((s) => s.kind === "dimension").length;
-      const measureCount = layout.filter((s) => s.kind === "measure").length;
+      this._exportBtn.disabled = false;
+      const dimSlots = layout.filter((s) => s.kind === "dimension");
+      const measureSlots = layout.filter((s) => s.kind === "measure");
       const custom = !!safeParseLayout(this._props.columnLayout);
+      const hierarchyOn = this._props.hierarchyMode !== false && dimSlots.length >= 2;
 
       this._badgesEl.innerHTML = `
         <span class="badge"><strong>${rows.length}</strong> rows</span>
-        <span class="badge"><strong>${dimCount}</strong> dims</span>
-        <span class="badge"><strong>${measureCount}</strong> measures</span>
-        <span class="badge">${custom ? "Custom order" : "Auto order"}</span>
+        <span class="badge"><strong>${dimSlots.length}</strong> dims</span>
+        <span class="badge"><strong>${measureSlots.length}</strong> measures</span>
+        <span class="badge">${hierarchyOn ? "Hierarchy" : custom ? "Custom order" : "Flat"}</span>
       `;
 
-      this._layoutChipEl.textContent = layout
-        .map((s) => `${s.kind === "dimension" ? "D" : "M"}:${s.label || s.alias}`)
-        .join(" → ");
+      this._layoutChipEl.textContent = hierarchyOn
+        ? dimSlots.map((s) => s.label || s.alias).join(" → ") +
+          (measureSlots.length
+            ? " · " + measureSlots.map((s) => s.label || s.alias).join(", ")
+            : "")
+        : layout.map((s) => `${s.kind === "dimension" ? "D" : "M"}:${s.label || s.alias}`).join(" → ");
 
-      this._statusEl.textContent = custom
-        ? "Rendering with custom columnLayout slots"
-        : "Rendering with auto layout (dimensions then measures)";
+      this._statusEl.textContent = hierarchyOn
+        ? "Drill-down hierarchy: click ▶ to expand Sector → Department → Commitment"
+        : custom
+          ? "Rendering with custom columnLayout slots"
+          : "Rendering flat table (enable hierarchy when 2+ dimensions are bound)";
 
+      if (hierarchyOn) {
+        this._renderHierarchy(rows, dimSlots, measureSlots);
+        return;
+      }
+      this._renderFlat(rows, layout);
+    }
+
+    _renderHierarchy(rows, dimSlots, measureSlots) {
+      const showRownum = !!this._props.showRowNumbers;
+      const tree = buildDimTree(rows, dimSlots, measureSlots);
+      const visible = flattenTree(tree, this._expanded);
+
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      if (showRownum) {
+        const th = document.createElement("th");
+        th.className = "rownum";
+        th.textContent = "#";
+        headRow.appendChild(th);
+      }
+      const treeTh = document.createElement("th");
+      treeTh.className = "dimension";
+      treeTh.textContent = dimSlots.map((s) => s.label || s.alias).join(" / ");
+      headRow.appendChild(treeTh);
+      measureSlots.forEach((slot) => {
+        const th = document.createElement("th");
+        th.className = "measure";
+        th.textContent = slot.label || slot.alias;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+
+      const tbody = document.createElement("tbody");
+      visible.forEach((item, index) => {
+        const { node, hasChildren, isOpen } = item;
+        const tr = document.createElement("tr");
+        tr.className = `tree-level-${node.level}` + (hasChildren ? " tree-parent" : "");
+        if (showRownum) {
+          const td = document.createElement("td");
+          td.className = "rownum";
+          td.textContent = String(index + 1);
+          tr.appendChild(td);
+        }
+
+        const treeTd = document.createElement("td");
+        treeTd.className = "tree";
+        const wrap = document.createElement("div");
+        wrap.className = "tree-cell";
+        wrap.style.paddingLeft = `${node.level * 18}px`;
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "tree-toggle" + (hasChildren ? "" : " leaf");
+        toggle.textContent = hasChildren ? (isOpen ? "▼" : "▶") : "•";
+        toggle.setAttribute("aria-label", hasChildren ? (isOpen ? "Collapse" : "Expand") : "Leaf");
+        if (hasChildren) {
+          toggle.addEventListener("click", () => {
+            if (this._expanded.has(node.path)) this._expanded.delete(node.path);
+            else this._expanded.add(node.path);
+            this._scheduleRender();
+          });
+        }
+        const label = document.createElement("span");
+        label.className = "tree-label";
+        label.textContent = node.label;
+        label.title = `${node.dimLabel}: ${node.label}`;
+        wrap.appendChild(toggle);
+        wrap.appendChild(label);
+        treeTd.appendChild(wrap);
+        tr.appendChild(treeTd);
+
+        const leaf = sampleLeaf(node);
+        measureSlots.forEach((slot) => {
+          const td = document.createElement("td");
+          td.className = "measure";
+          if (hasChildren || !leaf) {
+            td.textContent = formatTotal(node.totals[slot.alias]);
+          } else {
+            td.textContent = cellLabel(leaf, slot.alias, "measure");
+          }
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+
+      const table = document.createElement("table");
+      table.appendChild(thead);
+      table.appendChild(tbody);
+      this._bodyEl.innerHTML = "";
+      this._bodyEl.appendChild(table);
+    }
+
+    _renderFlat(rows, layout) {
       const merge = this._props.mergeDimensionCells !== false;
       const showRownum = !!this._props.showRowNumbers;
       const spanMap = {};
