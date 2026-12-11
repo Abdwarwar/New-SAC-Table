@@ -5,7 +5,8 @@
   "description": "Free-form ordered SAC custom widget table (dimensions and measures interleaved)",
   "scripts": {
     "build": "node scripts/build.js",
-    "pack": "node scripts/build.js"
+    "pack": "bash scripts/package-widget.sh",
+    "package": "bash scripts/package-widget.sh"
   },
   "engines": {
     "node": ">=18"

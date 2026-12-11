@@ -35,7 +35,8 @@ Ordering model: [docs/ordering-model.md](docs/ordering-model.md)
 ## Develop
 
 ```bash
-npm run build
+npm run build     # dist JS + CDN contribution JSON (JSON-only SAC upload)
+npm run package   # also builds dist/free-form-table.zip for SAC ZIP upload
 ```
 
 Optional env vars:
@@ -48,13 +49,17 @@ Optional env vars:
 ```text
 contribution/free-form-table.template.json  # source metadata (relative URLs)
 contribution/free-form-table.json           # built contribution (HTTPS URLs)
-dist/free-form-table.json                   # ← upload this to SAC
+dist/free-form-table.json                   # ← JSON-only SAC upload
+dist/free-form-table.zip                    # ← optional SAC ZIP (JS + styling + JSON)
 dist/free-form-table.js                     # main web component
 dist/free-form-table-styling.js             # styling panel
 src/                                        # editable sources
 docs/                                       # ordering model + test steps
-scripts/build.js                            # copies src → dist, writes JSON
+scripts/build.js                            # copies src → dist, writes CDN JSON
+scripts/package-widget.sh                   # builds dist/free-form-table.zip
 ```
+
+Filenames stay `free-form-table.*` (widget id `com.abdwarwar.sac.freeformtable`). There is no `sac-table-widget.zip` alias — that name belonged to the abandoned SacTable project.
 
 ## Widget id
 
